@@ -11,6 +11,10 @@
   "observability": {
     "enabled": true
   },
+  // Serve the app on its canonical domain. Keep this host the same as
+  // BETTER_AUTH_BASE_URL below: auth trusts only that origin, and email links
+  // use it. Deploying creates the DNS record for a Workers custom domain.
+  "routes": [{"pattern": "indigostack.org", "custom_domain": true}],
   "d1_databases": [
     // Used for Pages local development
     {
