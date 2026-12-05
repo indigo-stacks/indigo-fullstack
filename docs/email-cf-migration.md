@@ -17,8 +17,8 @@ The queue architecture stays exactly as it is. Only the last hop changes:
 the email consumer worker replaces its Plunk HTTP call with the Cloudflare
 `send_email` binding (`env.EMAIL.send(...)`). No new secrets, no API keys —
 the binding authenticates via the Cloudflare account itself. What _is_ needed:
-onboard `indigostack.org` for Email Sending in the dashboard (one-time DNS
-setup), have the Workers Paid plan, and rework the worker's error/retry logic
+onboard the sending domain (the domain in `SEND_EMAIL_FROM`) for Email
+Sending (one-time DNS setup, see [Prerequisites](#prerequisites-manual-before-deploying-any-code)), have the Workers Paid plan, and rework the worker's error/retry logic
 around Cloudflare's typed error codes.
 
 ## Current architecture (as-is)
@@ -73,112 +73,210 @@ queue system exists to provide.
 
 ## Prerequisites (manual, before deploying any code)
 
-Everything in this section is dashboard/console work in the Cloudflare
-account. None of it is code, and none of it can be done by a deploy — do it
-before the worker cutover ships. Only `indigostack.org` (the domain in
-`SEND_EMAIL_FROM`) needs onboarding.
+This section is account and DNS work in Cloudflare. A deploy cannot do it, so
+do it before the worker cutover ships. It applies to any project built from
+this template: replace `example.com` with the domain in your
+`SEND_EMAIL_FROM`, and `noreply@example.com` with that address. Only that one
+domain needs onboarding.
 
-### 0. Check plan and DNS (read-only)
+Each step shows the dashboard path and, where one exists, the equivalent
+[`cf`](https://www.npmjs.com/package/cf) CLI command. The `cf` CLI is in beta
+(checked with `1.0.0-beta.13`), so confirm flags with `--help` if a command
+fails. Before you start:
+
+```bash
+cf auth whoami                         # confirm the right login and account
+export CLOUDFLARE_ACCOUNT_ID=<account-id>  # from whoami, if you have several
+```
+
+### Sequence at a glance
+
+Do the steps in this order. Steps 0–1 change nothing; step 2 is the first
+write.
+
+| #   | Step                                           | Changes DNS? |
+| --- | ---------------------------------------------- | ------------ |
+| 0   | Check plan, zone, and existing mail records    | No           |
+| 1   | Preview the records onboarding will add        | No           |
+| 2   | Onboard the domain for Email Sending           | Yes          |
+| 3   | Set DMARC to `p=none` immediately after step 2 | Yes          |
+| 4   | Verify the records                             | No           |
+| 5   | Review domain settings                         | No           |
+| 6   | Match the sender address in the worker config  | No (code)    |
+
+Then deploy the worker (rollout checklist, step 8) and send one real email
+(step 9).
+
+### 0. Check plan, zone, and existing mail records (read-only)
 
 1. **Workers Paid plan.** Sending to arbitrary recipients requires it
-   (verified destination addresses are free on all plans, but our recipients
-   are arbitrary sign-ups). Check under _Workers & Pages_ → _Plans_. Email
-   Routing works on Free, Email Sending to arbitrary recipients does not.
-2. **Cloudflare DNS.** Email Service only works for zones on Cloudflare DNS.
-   Verify `indigostack.org` is an active zone in this account: dashboard →
-   _DNS_ → _Records_, or `dig NS indigostack.org +short` and look for
-   `*.ns.cloudflare.com`.
-3. **No API token needed** for the binding path — the Workers binding
-   authenticates as the account. Tokens only matter for the REST API
-   alternative, which we are not using.
+   (verified destination addresses are free on all plans, but sign-up
+   recipients are arbitrary). Dashboard: _Workers & Pages_ → _Plans_. Email
+   Routing works on Free; Email Sending to arbitrary recipients does not.
 
-### 1. Onboard the sending domain
+   ```bash
+   cf accounts subscriptions get   # look for rate_plan.id "workers_paid"
+   ```
 
-1. Dashboard → **Compute** → **Email Service** → **Email Sending**
+2. **Cloudflare DNS.** Email Service works only for zones on Cloudflare DNS,
+   in the same account as the worker.
+
+   ```bash
+   cf zones list --name example.com   # status must be "active"
+   dig NS example.com +short          # *.ns.cloudflare.com
+   ```
+
+3. **Existing mail records.** Email Sending adds records on the `cf-bounce`
+   subdomain and on `_dmarc`. List what the zone already has, so you know
+   whether an existing `_dmarc` record will be replaced and whether the root
+   domain already receives mail:
+
+   ```bash
+   cf dns records list -z example.com --type TXT
+   cf dns records list -z example.com --type MX
+   ```
+
+   If `_dmarc.example.com` already exists with a policy you rely on, write it
+   down now. You will set it again in step 3.
+
+4. **Sending mode and quota.**
+
+   ```bash
+   cf email-sending limits get   # recipient_mode should be "arbitrary"
+   ```
+
+   `quota` and `usage` show `null` until a domain is onboarded.
+
+5. **No API token needed** for the binding path. The Workers binding
+   authenticates as the account. Tokens matter only for the REST API, which
+   this template does not use.
+
+### 1. Preview the records (read-only)
+
+```bash
+cf email-sending subdomains list -z example.com                         # [] = not onboarded
+cf email-sending subdomains preview -z example.com --name example.com   # records to be added
+```
+
+`preview` is a POST request, but it changes nothing. It returns the records
+that onboarding will add, and an `errors` list that names each record that is
+missing today. Before onboarding, every record shows as missing; that is
+expected.
+
+### 2. Onboard the sending domain
+
+Dashboard:
+
+1. **Compute** → **Email Service** → **Email Sending**
    (<https://dash.cloudflare.com/?to=/:account/email-service/sending>).
 2. Select **Onboard Domain**.
-3. Choose `indigostack.org` from the account's zones.
-4. Review the DNS records Cloudflare will add (see table below), then select
+3. Choose your domain from the account's zones.
+4. Review the DNS records Cloudflare will add (table below), then select
    **Done**.
-5. Wait for propagation — usually 5–15 minutes on Cloudflare DNS, up to 24 h
-   worst case.
+
+CLI equivalent:
+
+```bash
+cf email-sending subdomains create -z example.com --name example.com
+```
 
 > **⚠️ Onboard Email Sending only.** Email Sending and Email Routing are
 > separate onboardings with separate DNS. Sending records live on the
 > `cf-bounce` subdomain and cannot conflict with existing mail. Do **not**
-> onboard Email Routing unless we actually want inbound routing: it replaces
-> the **root-domain MX records**, which would break any existing mail flow on
-> `indigostack.org`.
+> onboard Email Routing unless you want inbound routing: it replaces the
+> **root-domain MX records**, which breaks any existing mail flow on the
+> domain.
 
-Records Cloudflare creates for Email Sending (the sending records sit on the
-`cf-bounce` subdomain, so they never touch the root domain's existing MX/SPF;
-only DMARC sits at `_dmarc` on the root domain):
+Records Cloudflare creates for Email Sending. The sending records sit on
+`cf-bounce`, so they never touch the root domain's MX or SPF. Only DMARC sits
+on the root domain, at `_dmarc`:
 
-| Record | Name                                   | Purpose                                                                 |
-| ------ | -------------------------------------- | ----------------------------------------------------------------------- |
-| MX ×3  | `cf-bounce.indigostack.org`            | Route bounce emails back to Cloudflare (`route1/2/3.mx.cloudflare.net`) |
-| TXT    | `cf-bounce.indigostack.org`            | SPF: `v=spf1 include:_spf.mx.cloudflare.net ~all`                       |
-| TXT    | `cf-bounce._domainkey.indigostack.org` | DKIM public key (selector managed by Cloudflare)                        |
-| TXT    | `_dmarc.indigostack.org`               | DMARC policy (see step 2)                                               |
+| Record | Name                               | Purpose                                                                 |
+| ------ | ---------------------------------- | ----------------------------------------------------------------------- |
+| MX ×3  | `cf-bounce.example.com`            | Route bounce emails back to Cloudflare (`route1/2/3.mx.cloudflare.net`) |
+| TXT    | `cf-bounce.example.com`            | SPF: `v=spf1 include:_spf.mx.cloudflare.net ~all`                       |
+| TXT    | `cf-bounce._domainkey.example.com` | DKIM public key (selector managed by Cloudflare)                        |
+| TXT    | `_dmarc.example.com`               | DMARC policy: **`v=DMARC1; p=reject;`** (change it in step 3)           |
 
-### 2. Review the DMARC record
+Records on Cloudflare DNS usually appear in 5–15 minutes; allow up to 24 h.
 
-The onboarding flow adds a DMARC record on `_dmarc.indigostack.org`; the docs'
-example shows `p=reject`, but Cloudflare recommends `p=none` (monitor only)
-for new sending setups before moving to `p=quarantine`/`p=reject`.
+### 3. Set DMARC to `p=none` (right after step 2)
 
-- After onboarding, check the applied policy: `dig TXT _dmarc.indigostack.org
-+short`.
-- If it is not `p=none`, edit the TXT record to
-  `v=DMARC1; p=none;` for launch, and plan to tighten it once reports confirm
-  legitimate mail passes alignment. (The `cf-bounce` sending records stay
-  Cloudflare-managed/locked, but DMARC on `_dmarc` is editable.)
+Onboarding writes `v=DMARC1; p=reject;` to `_dmarc.example.com` (confirmed in
+the `preview` output). Cloudflare recommends `p=none` (monitor only) for a new
+sending setup, then `p=quarantine` or `p=reject` once reports show that
+legitimate mail passes alignment. `p=reject` also applies to every other
+sender that uses the domain, so change it before you send anything.
 
-### 3. Verify onboarding succeeded
+The `cf-bounce` records stay locked by Email Service; the `_dmarc` record is
+editable.
 
-Dashboard check: **Compute** → **Email Service** → **Email Sending** →
-select the domain → **Settings**. The **DNS records** section lists the four
-record groups above; each shows **Locked** or **Unlocked** — both mean the
-record is configured correctly (Locked just means Email Service manages it).
-Email Sending records on `cf-bounce` stay locked for the life of the domain
-config — do not try to unlock or edit them.
+Dashboard: _DNS_ → _Records_ → edit the `_dmarc` TXT record to
+`v=DMARC1; p=none;`.
 
-DNS check from a terminal:
+CLI equivalent:
 
 ```bash
-dig TXT cf-bounce.indigostack.org +short | grep spf   # SPF
-dig TXT cf-bounce._domainkey.indigostack.org +short   # DKIM
-dig TXT _dmarc.indigostack.org +short                 # DMARC policy
-dig MX cf-bounce.indigostack.org +short               # bounce routing
+cf dns records list -z example.com --type TXT --name _dmarc.example.com   # copy the id
+cf dns records edit <record-id> -z example.com --body '{"content":"v=DMARC1; p=none;"}'
 ```
 
-If records show as missing right after onboarding, wait 5–15 minutes and
-re-check; that is normal propagation, not a failure.
+If you wrote down an existing DMARC policy in step 0, decide now whether to
+restore it instead.
 
-### 4. Review domain settings (Email Sending → domain → Settings)
+### 4. Verify the records
+
+```bash
+cf email-sending subdomains list -z example.com                         # domain is listed
+cf email-sending subdomains preview -z example.com --name example.com   # errors list is empty
+
+dig TXT cf-bounce.example.com +short | grep spf   # SPF
+dig TXT cf-bounce._domainkey.example.com +short   # DKIM
+dig TXT _dmarc.example.com +short                 # must show p=none
+dig MX cf-bounce.example.com +short               # bounce routing
+```
+
+Dashboard: **Compute** → **Email Service** → **Email Sending** → select the
+domain → **Settings**. The **DNS records** section lists the four record
+groups above. Each shows **Locked** or **Unlocked**; both mean the record is
+correct (Locked means Email Service manages it). Do not unlock or edit the
+`cf-bounce` records.
+
+If records are missing right after onboarding, wait 5–15 minutes and check
+again. That is normal propagation, not a failure.
+
+### 5. Review domain settings (Email Sending → domain → Settings)
 
 | Setting                         | Default            | Keep/Change                                                                                                                                                                                                                                    |
 | ------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Drop suppressed recipients**  | Off                | Keep **off** for launch. With single-recipient transactional sends, off means a suppressed recipient surfaces as an `E_RECIPIENT_SUPPRESSED` throw, which the worker's ack-and-log policy records per message. On would silently drop instead. |
-| **Email preview**               | On for new domains | Keep **on** — stores sent message content in the Activity log for ~7 days, useful for verifying rendered templates in production.                                                                                                              |
-| **DMARC** (record, not setting) | per onboarding     | Set `p=none` initially (step 2).                                                                                                                                                                                                               |
+| **Email preview**               | On for new domains | Keep **on**. It stores sent message content in the Activity log for ~7 days, which helps verify rendered templates in production.                                                                                                              |
+| **DMARC** (record, not setting) | `p=reject`         | Set to `p=none` (step 3).                                                                                                                                                                                                                      |
 
-### 5. Sender address check
+### 6. Match the sender address in the worker config
 
-The `from` address must belong to an onboarded sending domain. Our
-`SEND_EMAIL_FROM` is `Indigo Stack <noreply@indigostack.org>` — already on
-`indigostack.org`, nothing to change. If this ever changes to another domain,
-that domain needs its own onboarding first.
+The `from` address must belong to the onboarded domain. In
+`workers/indigo-email-queue-consumer/wrangler.jsonc`:
+
+- `vars.SEND_EMAIL_FROM` — for example `Your App <noreply@example.com>`.
+- `send_email[0].allowed_sender_addresses` — `["noreply@example.com"]`, the
+  same address. A mismatch makes every send fail with a sender error, which
+  retries into the DLQ.
+
+If the sender ever moves to another domain, onboard that domain first
+(steps 0–5).
 
 ### Done when
 
 - [ ] Workers Paid plan confirmed on the account
-- [ ] `indigostack.org` zone active on Cloudflare DNS in this account
+- [ ] Domain is an active zone on Cloudflare DNS in the same account
 - [ ] Domain onboarded under **Email Sending** (not Email Routing)
-- [ ] All four `cf-bounce`/`_dmarc` record groups show in Settings as
-      Locked/Unlocked (both = healthy)
-- [ ] DMARC verified as `p=none`
+- [ ] `preview` returns no errors; all four `cf-bounce`/`_dmarc` record
+      groups show as Locked or Unlocked in Settings
+- [ ] `dig TXT _dmarc.example.com` shows `p=none`
 - [ ] Settings reviewed: Drop suppressed recipients off, Email preview on
+- [ ] `SEND_EMAIL_FROM` and `allowed_sender_addresses` use the onboarded
+      domain
 
 No account-level API token or secret is required for the binding path.
 
@@ -345,8 +443,8 @@ plan cost. Compare against current Plunk spend at review time.
 
 ## Rollout checklist
 
-1. ⬜ Confirm Workers Paid plan + Cloudflare DNS on `indigostack.org`
-2. ⬜ Onboard domain for Email Sending; verify DNS records applied; set DMARC `p=none`
+1. ⬜ Confirm Workers Paid plan + Cloudflare DNS on the sending domain (Prerequisites, steps 0–1)
+2. ⬜ Onboard the domain for Email Sending, set DMARC `p=none` at once, verify the records (steps 2–5)
 3. ⬜ Add `send_email` binding to worker wrangler.jsonc
 4. ⬜ Replace Plunk sender with `env.EMAIL.send()`; update `Env`
 5. ⬜ Add error-code-aware retry policy (non-retryable set)
@@ -370,8 +468,9 @@ plan cost. Compare against current Plunk spend at review time.
 
 ## Open decisions
 
-1. **DMARC policy at onboarding** — confirm the flow's applied policy; set
-   `p=none` initially per docs' new-setup guidance.
+1. **DMARC policy at onboarding** — Resolved: onboarding writes `p=reject`
+   (seen in the `preview` output). Change it to `p=none` right after
+   onboarding (Prerequisites, step 3).
 2. **Binding hardening** — add `allowed_sender_addresses:
 ["noreply@indigostack.org"]`? Cheap blast-radius guard; recommend yes.
 3. **Plain-text part** — in this PR or a follow-up? (Recommend this PR; ~20
