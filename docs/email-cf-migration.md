@@ -145,7 +145,8 @@ Then deploy the worker (rollout checklist, step 8) and send one real email
    cf email-sending limits get   # recipient_mode should be "arbitrary"
    ```
 
-   `quota` and `usage` show `null` until a domain is onboarded.
+   `quota` and `usage` can show `null`, also right after onboarding. That is
+   not an error.
 
 5. **No API token needed** for the binding path. The Workers binding
    authenticates as the account. Tokens matter only for the REST API, which
@@ -246,6 +247,9 @@ If records are missing right after onboarding, wait 5–15 minutes and check
 again. That is normal propagation, not a failure.
 
 ### 5. Review domain settings (Email Sending → domain → Settings)
+
+The `subdomains create` and `subdomains list` output shows the two settings
+as `drop_suppressed_recipients` and `preview_enabled`.
 
 | Setting                         | Default            | Keep/Change                                                                                                                                                                                                                                    |
 | ------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
