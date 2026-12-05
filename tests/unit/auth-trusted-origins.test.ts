@@ -7,7 +7,7 @@ vi.mock("better-auth", () => ({
 }));
 
 const betterAuthMock = vi.mocked(betterAuth);
-const baseURL = "https://ce.indigostack.org";
+const baseURL = "https://indigostack.org";
 
 function createTestEnv(extraOrigins?: string): Env {
   return {
