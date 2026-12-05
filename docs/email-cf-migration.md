@@ -267,6 +267,12 @@ The `from` address must belong to the onboarded domain. In
   same address. A mismatch makes every send fail with a sender error, which
   retries into the DLQ.
 
+The links in verification and password-reset emails come from
+`BETTER_AUTH_BASE_URL` in the root `wrangler.jsonc`, not from the worker. Set
+it to the app's canonical URL, and make sure that host resolves to the app
+before you test those emails. If it does not, the emails send but their
+links are broken.
+
 If the sender ever moves to another domain, onboard that domain first
 (steps 0–5).
 
@@ -398,13 +404,13 @@ DLQ about 7 minutes after its first failure (`max_retries: 3`).
 
 ## Limits (verified against our usage)
 
-| Limit                | Value                                       | Our exposure                                      |
-| -------------------- | ------------------------------------------- | ------------------------------------------------- |
-| Recipients per email | 50 combined                                 | 1 — fine                                          |
-| Message size         | 5 MiB                                       | Templates only — fine                             |
-| Subject length       | 998 chars                                   | Fine                                              |
-| Custom headers       | 20 allowlisted / 16 KB                      | None sent                                         |
-| Daily sending quota  | Starts conservative, scales with reputation | Transactional volume is low; monitor after launch |
+| Limit                | Value                                       | Our exposure                                 |
+| -------------------- | ------------------------------------------- | -------------------------------------------- |
+| Recipients per email | 50 combined                                 | 1 — fine                                     |
+| Message size         | 5 MiB                                       | Templates only — fine                        |
+| Subject length       | 998 chars                                   | Fine                                         |
+| Custom headers       | 20 allowlisted / 16 KB                      | None sent                                    |
+| Daily sending quota  | Starts conservative, scales with reputation | 1,000/day seen after the first send; monitor |
 
 New accounts start with a conservative daily quota that scales with
 deliverability. The suppression list is Cloudflare-managed (hard bounces and
@@ -455,9 +461,66 @@ plan cost. Compare against current Plunk spend at review time.
 6. ⬜ (Recommended) add plain-text part via `render(..., {plainText: true})`
 7. ⬜ `pnpm email-worker:check`, `pnpm test:run`, `pnpm build`
 8. ⬜ Deploy worker (`pnpm email-worker:deploy`) **before** anything that sends
-9. ⬜ Send a real verification email end-to-end; check activity log + inbox
+9. ⬜ Send a real email end-to-end ([Test send](#test-send-after-deploy)); check activity log + inbox
 10. ⬜ Delete `PLUNK_API_KEY` secret; cancel Plunk once confirmed
 11. ⬜ Update `AGENTS.md` + `skills/indigo-email/SKILL.md`
+
+## Test send after deploy
+
+Use this to test the queue, the worker, and Email Sending without the app.
+It puts one message on the queue, as `queueEmail()` would.
+
+1. Watch the worker logs in a second terminal:
+
+   ```bash
+   npx wrangler tail indigo-email-queue-consumer --format pretty
+   ```
+
+2. Get the queue ID:
+
+   ```bash
+   cf queues list   # find "indigo-email-queue" and copy its queue_id
+   ```
+
+3. Push a `welcome` message (the body is an `EmailQueueMessage` from
+   `src/lib/email-queue.ts`) to an inbox you control:
+
+   ```bash
+   cf queues messages push <queue-id> --body '{
+     "body": {
+       "to": "you@example.net",
+       "subject": "Email Service test",
+       "template": {"type": "welcome", "props": {"name": "Test"}},
+       "locale": "en",
+       "queuedAt": "2026-01-01T00:00:00Z"
+     },
+     "content_type": "json"
+   }'
+   ```
+
+4. Expect these log lines, then the email in the inbox:
+
+   ```
+   Processing email for you@example.net (template: welcome, locale: en, …)
+   ✅ Email sent successfully to you@example.net
+   ```
+
+5. Confirm on the Cloudflare side:
+
+   ```bash
+   cf email-sending limits get   # usage.sent goes up by 1
+   ```
+
+   Dashboard: **Email Sending** → the domain → **Activity** shows the
+   message; with Email preview on, it also shows the rendered content.
+
+If the log shows a sender error instead, check step 6 of the prerequisites.
+A failed send retries three times (about 7 minutes in all), then goes to
+`indigo-email-queue-dlq`.
+
+The deploy output lists the binding as
+`env.EMAIL (unrestricted - senders: noreply@example.com)`. "Unrestricted"
+means any recipient; the sender is still limited to that address.
 
 ## Local development (unchanged posture)
 
