@@ -35,7 +35,7 @@ const BaseLayout = ({
 
         <Text style={footer}>
           <Link
-            href="https://github.com/4rays/indigo-stack"
+            href="https://github.com/indigo-stacks/indigo-fullstack"
             target="_blank"
             style={{...link, color: "#898989"}}
           >
