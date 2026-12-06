@@ -36,6 +36,14 @@ async function pbkdf2At(password: string, iterations: number): Promise<string> {
 }
 
 describe("password hashing", () => {
+  it("stays within the Workers PBKDF2 iteration limit", () => {
+    // Deployed Workers reject PBKDF2 above 100,000 iterations with
+    // NotSupportedError, but the local runtime does not enforce the limit, so
+    // only this guard catches a count that would fail every sign-up and
+    // sign-in in production.
+    expect(PBKDF2_ITERATIONS).toBeLessThanOrEqual(100000);
+  });
+
   it("hashes and verifies a password", async () => {
     const hash = await hashPassword("correct horse battery staple");
 
@@ -78,8 +86,8 @@ describe("password hashing", () => {
     "not-a-password-hash",
     "not-a-hash",
     "$pbkdf2$abc$xx$yy",
-    "$pbkdf2$600000$not-hex$0000000000000000000000000000000000000000000000000000000000000000",
-    "$pbkdf2$600000$00000000000000000000000000000000$short"
+    "$pbkdf2$100000$not-hex$0000000000000000000000000000000000000000000000000000000000000000",
+    "$pbkdf2$100000$00000000000000000000000000000000$short"
   ])("returns false without throwing for malformed hash %s", async (hash) => {
     await expect(verifyPassword({password: "password", hash})).resolves.toBe(
       false

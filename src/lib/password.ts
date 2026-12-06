@@ -8,12 +8,15 @@ import {verifyPassword as verifyLegacyPassword} from "better-auth/crypto";
  * Format: $pbkdf2$<iterations>$<saltHex>$<hashHex>
  */
 
-// 600,000 PBKDF2 iterations is the OWASP-recommended work factor for
-// PBKDF2-HMAC-SHA256 and is deliberate: Web Crypto runs it natively, so the
-// per-request cost is on the order of tens of milliseconds rather than a
-// CPU-budget problem, and the value must not be reduced merely to trim that
-// cost — it is the offline-cracking resistance of every stored hash.
-const ITERATIONS = 600000;
+// 100,000 is the highest PBKDF2 iteration count the Workers runtime accepts:
+// deriveBits throws NotSupportedError above it, which fails every sign-up and
+// sign-in in production. Local Node-based runs have no such limit, so a higher
+// value passes the tests and only breaks once deployed (the guard test in
+// tests/unit/password.test.ts holds the cap). OWASP recommends 600,000 for
+// PBKDF2-HMAC-SHA256; keep the maximum the runtime allows rather than lower it
+// to trim the per-request cost, because it is the offline-cracking resistance
+// of every stored hash.
+const ITERATIONS = 100000;
 const HASH_LENGTH = 32;
 const SALT_LENGTH = 16;
 
