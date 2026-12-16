@@ -42,6 +42,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm format:check
 
+      - name: Type check password package
+        if: ${{ !cancelled() }}
+        run: pnpm password:check
+
       - name: Type check
         if: ${{ !cancelled() }}
         run: pnpm check

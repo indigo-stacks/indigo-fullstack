@@ -1,5 +1,6 @@
 packages:
   - "."
+  - "packages/password"
   - "workers/indigo-email-queue-consumer"
 
 allowBuilds:

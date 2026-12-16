@@ -12,7 +12,9 @@ Commands marked with **(CI)** run in the `Test` workflow on every pull request.
 - `pnpm peers check` - Check for unmet or missing peer dependency issues (CI)
 - `pnpm format` - Format all files with Prettier
 - `pnpm format:check` - Verify Prettier formatting without writing (CI)
-- `pnpm check` - Generate Cloudflare types, then run TypeScript and Astro diagnostics. Use this composed form, not a bare `astro check`: on a fresh clone the generated `worker-configuration.d.ts` does not exist yet, so a bare run fails with "Cannot find name 'Env'" (CI)
+- `pnpm password:check` - Type-check the `@indigo-stacks/password` workspace package (CI)
+- `pnpm password:build` - Build `@indigo-stacks/password` into `packages/password/dist`
+- `pnpm check` - Build `@indigo-stacks/password`, generate Cloudflare types, then run TypeScript and Astro diagnostics. Use this composed form, not a bare `astro check`: on a fresh clone the generated `worker-configuration.d.ts` does not exist yet, so a bare run fails with "Cannot find name 'Env'" (CI)
 - `pnpm email-worker:check` - Type-check the email queue consumer worker (CI)
 - `pnpm test:run` - Run the unit and integration tests once (CI)
 - `pnpm build` - Build production (Cloudflare types generation, then the Astro build) (CI)
@@ -224,7 +226,7 @@ React Email templates delivered asynchronously through Cloudflare Queues:
 - **Web Auth**: `src/lib/auth.ts` - Runtime Better Auth instance
 - **Schema Gen**: `src/lib/auth-config.ts` - Config for CLI schema generation
 - **Plugins**: Custom refresh access token plugin in `src/plugins/better-auth/`
-- **Password hashing**: `src/lib/password.ts` - PBKDF2-SHA256 through Web Crypto; new accounts store a `$pbkdf2$…` hash. A project already generated from this template that carries live credential accounts needs the legacy delegation branch in `verifyPassword` before adopting this change
+- **Password hashing**: `@indigo-stacks/password` (`packages/password`, wired in `src/lib/auth.ts`) - PBKDF2-HMAC-SHA512 at 100,000 iterations through Web Crypto (`$pbkdf2-sha512$…`), verifying legacy `$pbkdf2$` (SHA-256) and Better Auth scrypt (`<saltHex>:<keyHex>`) hashes and upgrading them in D1 on sign-in via `onRehash`
 
 ## Development Patterns
 

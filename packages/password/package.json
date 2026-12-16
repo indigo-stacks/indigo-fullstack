@@ -1,0 +1,55 @@
+{
+  "name": "@indigo-stacks/password",
+  "version": "0.1.0",
+  "description": "Cloudflare Workers-safe password hashing for Better Auth with PBKDF2-HMAC-SHA512, legacy format verification, rehash-on-login, and optional RPC binding delegation.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/indigo-stacks/indigo-fullstack/tree/main/packages/password#readme",
+  "bugs": {
+    "url": "https://github.com/indigo-stacks/indigo-fullstack/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/indigo-stacks/indigo-fullstack.git",
+    "directory": "packages/password"
+  },
+  "keywords": [
+    "better-auth",
+    "cloudflare-workers",
+    "password",
+    "pbkdf2",
+    "web-crypto",
+    "argon2id"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc --noEmit -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "prepublishOnly": "tsc -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "better-auth": "^1.0.0"
+  },
+  "devDependencies": {
+    "better-auth": "^1.7.9",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

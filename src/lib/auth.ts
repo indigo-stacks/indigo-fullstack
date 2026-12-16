@@ -1,10 +1,12 @@
 import {betterAuth} from "better-auth";
+import {and, eq} from "drizzle-orm";
 import {createDrizzle} from "@/db";
+import {account} from "@/db/schema";
 import {drizzleAdapter} from "better-auth/adapters/drizzle";
 import {jwt} from "better-auth/plugins/jwt";
+import {createPasswordHasher} from "@indigo-stacks/password";
 import {refreshAccessToken} from "@/plugins/better-auth/refresh-access";
 import {queueEmail} from "./email";
-import {hashPassword, verifyPassword} from "./password";
 
 export function createAuth(env: Env, locale: string = "en") {
   if (!env.BETTER_AUTH_SECRET) {
@@ -19,12 +21,27 @@ export function createAuth(env: Env, locale: string = "en") {
       .map((origin) => origin.trim())
       .filter(Boolean) ?? [];
 
+  const db = createDrizzle(env.DB);
+  const passwordHasher = createPasswordHasher({
+    onRehash: async ({oldHash, newHash}) => {
+      await db
+        .update(account)
+        .set({password: newHash, updatedAt: new Date()})
+        .where(
+          and(
+            eq(account.providerId, "credential"),
+            eq(account.password, oldHash)
+          )
+        );
+    }
+  });
+
   return betterAuth({
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_BASE_URL,
     generateId: () => crypto.randomUUID().toUpperCase(),
     trustedOrigins: [env.BETTER_AUTH_BASE_URL, ...extraOrigins],
-    database: drizzleAdapter(createDrizzle(env.DB), {provider: "sqlite"}),
+    database: drizzleAdapter(db, {provider: "sqlite"}),
     session: {
       additionalFields: {
         // Rotation family id for the refresh-access plugin. Written on every
@@ -65,10 +82,7 @@ export function createAuth(env: Env, locale: string = "en") {
     },
     emailAndPassword: {
       enabled: true,
-      password: {
-        hash: hashPassword,
-        verify: verifyPassword
-      },
+      password: passwordHasher,
       requireEmailVerification: false, // Set to true to require email verification to sign in
       resetPasswordTokenExpiresIn: 86400, // 24 hours to match email copy
       sendResetPassword: async ({user, url}) => {
