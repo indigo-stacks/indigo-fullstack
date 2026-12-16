@@ -561,3 +561,12 @@ All tests run automatically in CI on every pull request.
 ## Resources
 
 - [Shadcn UI Blocks](https://www.shadcnui-blocks.com/)
+
+## License
+
+Copyright (c) 2025–2026 Four Rays AB.
+
+This project is dual-licensed:
+
+- **Open Source (`AGPL-3.0-only`):** Licensed under the [GNU Affero General Public License v3.0](LICENSE). Any software or network service built with or derived from this repository must also be released under the AGPL-3.0 license.
+- **Commercial License:** To build, distribute, or host proprietary/closed-source software (free or paid) without releasing its source code under AGPL-3.0, contact [contact@4rays.net](mailto:contact@4rays.net) for a commercial license.
