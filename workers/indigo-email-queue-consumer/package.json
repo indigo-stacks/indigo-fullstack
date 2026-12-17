@@ -2,6 +2,7 @@
   "name": "indigo-email-queue-consumer",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
