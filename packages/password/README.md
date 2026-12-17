@@ -102,3 +102,7 @@ Returns `{ hash, verify }` matching Better Auth's `emailAndPassword.password` op
 pnpm --filter @indigo-stacks/password check
 pnpm --filter @indigo-stacks/password build
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE). This package is MIT even though the rest of this repository is AGPL-3.0-only.
