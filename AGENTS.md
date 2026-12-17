@@ -224,7 +224,7 @@ React Email templates delivered asynchronously through Cloudflare Queues:
 - **Web Auth**: `src/lib/auth.ts` - Runtime Better Auth instance
 - **Schema Gen**: `src/lib/auth-config.ts` - Config for CLI schema generation
 - **Plugins**: Custom refresh access token plugin in `src/plugins/better-auth/`
-- **Password hashing**: `src/lib/password.ts` - PBKDF2-SHA256 through Web Crypto; new accounts store a `$pbkdf2$…` hash. A project already generated from this template that carries live credential accounts needs the legacy delegation branch in `verifyPassword` before adopting this change
+- **Password hashing**: [`@indigo-stacks/better-auth-workers-hash`](https://github.com/indigo-stacks/better-auth-workers-hash) from npm, wired in `src/lib/auth.ts` - PBKDF2-HMAC-SHA512 at 100,000 iterations through Web Crypto (`$pbkdf2-sha512$…`), verifying legacy `$pbkdf2$` (SHA-256) and Better Auth scrypt (`<saltHex>:<keyHex>`) hashes and upgrading them in D1 on sign-in via `onRehash`
 
 ## Development Patterns
 

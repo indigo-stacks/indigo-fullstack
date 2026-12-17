@@ -10,6 +10,11 @@ allowBuilds:
   sharp: true
   workerd: true
 
+# Our own package, published by indigo-stacks with npm trusted publishing.
+# Remove once 0.1.0 is older than the minimum release age.
+minimumReleaseAgeExclude:
+  - "@indigo-stacks/better-auth-workers-hash@0.1.0"
+
 overrides:
   # The vitest pool subtree pins sharp exactly: @cloudflare/vitest-pool-workers
   # -> wrangler@4.124.0 -> miniflare@5.20260815.0-alpha declares "0.35.2", which is

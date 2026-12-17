@@ -86,7 +86,7 @@ This template uses Better Auth for authentication. And supports these features o
 > By default, email verification is not required to sign in. You may want to change this behavior in `src/lib/auth.ts`.
 
 > [!NOTE]
-> New accounts store their password as a `$pbkdf2$…` PBKDF2-SHA256 hash derived through Web Crypto in `src/lib/password.ts`. A project already generated from this template that carries live credential accounts needs the legacy delegation branch in `src/lib/password.ts`'s `verifyPassword` before adopting this change, so those accounts keep signing in.
+> Password hashing comes from the [`@indigo-stacks/better-auth-workers-hash`](https://github.com/indigo-stacks/better-auth-workers-hash) npm package, wired in `src/lib/auth.ts`. New accounts store their password as a `$pbkdf2-sha512$100000$…` PBKDF2-HMAC-SHA512 hash derived through Web Crypto (the highest PBKDF2 count deployed Cloudflare Workers allow). Legacy `$pbkdf2$…` (PBKDF2-SHA256) and Better Auth `scrypt` (`<saltHex>:<keyHex>`) hashes continue to verify and are automatically rehashed in D1 on sign-in. Measure sign-up and sign-in CPU on your deployed Worker if running on Workers Free (10 ms CPU limit); see the [package README](https://github.com/indigo-stacks/better-auth-workers-hash/tree/main/packages/better-auth-workers-hash#readme) for details and options.
 
 ### Test Credentials (Development)
 
