@@ -86,7 +86,7 @@ This template uses Better Auth for authentication. And supports these features o
 > By default, email verification is not required to sign in. You may want to change this behavior in `src/lib/auth.ts`.
 
 > [!NOTE]
-> Password hashing lives in the `@indigo-stacks/password` workspace package (`packages/password`, wired in `src/lib/auth.ts`). New accounts store their password as a `$pbkdf2-sha512$100000$…` PBKDF2-HMAC-SHA512 hash derived through Web Crypto (the highest PBKDF2 count deployed Cloudflare Workers allow). Legacy `$pbkdf2$…` (PBKDF2-SHA256) and Better Auth `scrypt` (`<saltHex>:<keyHex>`) hashes continue to verify and are automatically rehashed in D1 on sign-in. Measure sign-up and sign-in CPU on your deployed Worker if running on Workers Free (10 ms CPU limit); see [`packages/password/README.md`](packages/password/README.md) for details and options.
+> Password hashing comes from the [`@indigo-stacks/better-auth-workers-hash`](https://github.com/indigo-stacks/better-auth-workers-hash) npm package, wired in `src/lib/auth.ts`. New accounts store their password as a `$pbkdf2-sha512$100000$…` PBKDF2-HMAC-SHA512 hash derived through Web Crypto (the highest PBKDF2 count deployed Cloudflare Workers allow). Legacy `$pbkdf2$…` (PBKDF2-SHA256) and Better Auth `scrypt` (`<saltHex>:<keyHex>`) hashes continue to verify and are automatically rehashed in D1 on sign-in. Measure sign-up and sign-in CPU on your deployed Worker if running on Workers Free (10 ms CPU limit); see the [package README](https://github.com/indigo-stacks/better-auth-workers-hash/tree/main/packages/better-auth-workers-hash#readme) for details and options.
 
 ### Test Credentials (Development)
 
@@ -570,5 +570,3 @@ This project is dual-licensed:
 
 - **Open Source (`AGPL-3.0-only`):** Licensed under the [GNU Affero General Public License v3.0](LICENSE). Any software or network service built with or derived from this repository must also be released under the AGPL-3.0 license.
 - **Commercial License:** To build, distribute, or host proprietary/closed-source software (free or paid) without releasing its source code under AGPL-3.0, contact [contact@4rays.net](mailto:contact@4rays.net) for a commercial license.
-
-The `@indigo-stacks/password` package in [`packages/password`](packages/password) is MIT-licensed. See its [LICENSE](packages/password/LICENSE).

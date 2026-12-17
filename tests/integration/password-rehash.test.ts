@@ -2,7 +2,7 @@ import {beforeAll, describe, expect, it} from "vitest";
 import {applyD1Migrations, env} from "cloudflare:test";
 import {hashPassword as hashLegacyScrypt} from "better-auth/crypto";
 import {and, eq} from "drizzle-orm";
-import {PBKDF2_SHA512_ITERATIONS} from "@indigo-stacks/password";
+import {PBKDF2_SHA512_ITERATIONS} from "@indigo-stacks/better-auth-workers-hash";
 import {createDrizzle} from "@/db";
 import {account} from "@/db/schema";
 import {createAuth} from "@/lib/auth";

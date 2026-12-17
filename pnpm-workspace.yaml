@@ -1,6 +1,5 @@
 packages:
   - "."
-  - "packages/password"
   - "workers/indigo-email-queue-consumer"
 
 allowBuilds:
@@ -10,6 +9,11 @@ allowBuilds:
   prisma: false
   sharp: true
   workerd: true
+
+# Our own package, published by indigo-stacks with npm trusted publishing.
+# Remove once 0.1.0 is older than the minimum release age.
+minimumReleaseAgeExclude:
+  - "@indigo-stacks/better-auth-workers-hash@0.1.0"
 
 overrides:
   # The vitest pool subtree pins sharp exactly: @cloudflare/vitest-pool-workers

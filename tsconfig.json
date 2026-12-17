@@ -1,7 +1,7 @@
 {
   "extends": "astro/tsconfigs/strict",
   "include": [".astro/types.d.ts", "**/*", "worker-configuration.d.ts"],
-  "exclude": ["dist", "packages", "workers"],
+  "exclude": ["dist", "workers"],
   "compilerOptions": {
     "allowJs": true,
     "strict": true,

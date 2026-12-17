@@ -4,7 +4,7 @@ import {createDrizzle} from "@/db";
 import {account} from "@/db/schema";
 import {drizzleAdapter} from "better-auth/adapters/drizzle";
 import {jwt} from "better-auth/plugins/jwt";
-import {createPasswordHasher} from "@indigo-stacks/password";
+import {createPasswordHasher} from "@indigo-stacks/better-auth-workers-hash";
 import {refreshAccessToken} from "@/plugins/better-auth/refresh-access";
 import {queueEmail} from "./email";
 
